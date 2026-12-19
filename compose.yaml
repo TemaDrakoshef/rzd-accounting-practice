@@ -1,0 +1,40 @@
+name: rzd-accounting
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${RZD_MYSQL_ROOT_PASSWORD:?Set a root password in .env}
+      MYSQL_DATABASE: rzd_training
+      MYSQL_USER: rzd_student
+      MYSQL_PASSWORD: ${RZD_MYSQL_PASSWORD:?Set a database password in .env}
+      TZ: Europe/Moscow
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    ports:
+      - '127.0.0.1:${RZD_DB_PORT:-3307}:3306'
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./sql/01_create_schema.sql:/docker-entrypoint-initdb.d/01_create_schema.sql:ro
+      - ./sql/02_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+      - ./sql/03_procedures_triggers.sql:/docker-entrypoint-initdb.d/03_procedures_triggers.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 --silent']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+  phpmyadmin:
+    image: phpmyadmin:5.2-apache
+    environment:
+      PMA_HOST: mysql
+      PMA_USER: rzd_student
+      PMA_PASSWORD: ${RZD_MYSQL_PASSWORD:?Set a database password in .env}
+      PMA_ABSOLUTE_URI: http://localhost:${RZD_PMA_PORT:-8085}/
+    ports:
+      - '127.0.0.1:${RZD_PMA_PORT:-8085}:80'
+    depends_on:
+      mysql:
+        condition: service_healthy
+volumes:
+  mysql_data:
